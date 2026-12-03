@@ -9,6 +9,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initLightbox();
   initCertificateViewer();
   initContactCopy();
+  initCvDownload();
   initScrollAnimations();
 });
 
@@ -241,11 +242,26 @@ function initCertificateViewer() {
 }
 
 /* ==========================================================================
+   Toast Notification Helper
+   ========================================================================== */
+let toastTimeoutId = null;
+
+function showToast(msg) {
+  const toast = document.getElementById('toast-notice');
+  if (!toast) return;
+  toast.textContent = msg;
+  toast.classList.add('show');
+  if (toastTimeoutId) clearTimeout(toastTimeoutId);
+  toastTimeoutId = setTimeout(() => {
+    toast.classList.remove('show');
+  }, 3200);
+}
+
+/* ==========================================================================
    Contact Email Copy & Toast Notification
    ========================================================================== */
 function initContactCopy() {
   const copyBtns = document.querySelectorAll('[data-copy-email]');
-  const toast = document.getElementById('toast-notice');
 
   copyBtns.forEach(btn => {
     btn.addEventListener('click', (e) => {
@@ -273,15 +289,48 @@ function initContactCopy() {
     document.body.removeChild(tempInput);
     showToast(`Copied ${text} to clipboard!`);
   }
+}
 
-  function showToast(msg) {
-    if (!toast) return;
-    toast.textContent = msg;
-    toast.classList.add('show');
-    setTimeout(() => {
-      toast.classList.remove('show');
-    }, 3200);
+/* ==========================================================================
+   CV Download Handler (Cross-Browser Desktop & Mobile)
+   ========================================================================== */
+function initCvDownload() {
+  const cvButtons = document.querySelectorAll('[data-cv-download]');
+  if (!cvButtons.length) return;
+
+  async function isCvAvailable(cvPath) {
+    try {
+      const response = await fetch(cvPath, { method: 'HEAD', cache: 'no-store' });
+      if (!response.ok) return false;
+      const contentType = (response.headers.get('content-type') || '').toLowerCase();
+      return contentType.includes('application/pdf') || (!contentType.includes('text/html') && contentType !== '');
+    } catch {
+      return false;
+    }
   }
+
+  cvButtons.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const cvPath = btn.getAttribute('data-cv-download');
+      const filename = btn.getAttribute('data-cv-filename') || 'Abdulrahman-Olawale-Badmos-CV.pdf';
+      if (!cvPath) return;
+
+      const available = await isCvAvailable(cvPath);
+      if (!available) {
+        showToast('CV file is not yet available. Please use Email Me Directly to request a copy.');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.href = cvPath;
+      link.download = filename;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast(`Downloading ${filename}...`);
+    });
+  });
 }
 
 /* ==========================================================================
